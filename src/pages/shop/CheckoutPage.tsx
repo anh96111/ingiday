@@ -13,6 +13,8 @@ import { calculateShipping } from "../../utils/shipping";
 import { getCurrentUtmAttribution } from "../../utils/utmAttribution";
 
 const CHECKOUT_CUSTOMER_STORAGE_KEY = "ingiday-checkout-customer";
+const MIN_ADDRESS_LENGTH = 18;
+const ADDRESS_LENGTH_ERROR = "Vui lòng cho shop địa chỉ cụ thể để shipper giao tận nơi.";
 
 const initialCustomer: CheckoutCustomer = {
   fullName: "",
@@ -86,6 +88,8 @@ export default function CheckoutPage() {
 
   const [customer, setCustomer] = useState<CheckoutCustomer>(readSavedCustomer);
   const [phoneTouched, setPhoneTouched] = useState(false);
+  const [addressTouched, setAddressTouched] = useState(false);
+  const addressInputRef = useRef<HTMLInputElement>(null);
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
   const [discount, setDiscount] = useState(0);
@@ -103,6 +107,9 @@ export default function CheckoutPage() {
   );
   const total = Math.max(0, subtotal - discount) + shipping;
   const phoneError = getPhoneError(customer.phone);
+  const addressLength = Array.from(customer.addressDetail.trim().normalize("NFC")).length;
+  const addressError = addressLength < MIN_ADDRESS_LENGTH;
+  const showAddressError = addressTouched && addressError;
 
   useEffect(() => {
     if (items.length === 0) {
@@ -177,6 +184,7 @@ export default function CheckoutPage() {
     if (submitting || submitLockRef.current) return;
 
     setPhoneTouched(true);
+    setAddressTouched(true);
 
     if (items.length === 0) {
       setError("Giỏ hàng đang trống.");
@@ -193,8 +201,8 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (!customer.addressDetail.trim()) {
-      setError("Vui lòng nhập địa chỉ chi tiết.");
+    if (addressError) {
+      addressInputRef.current?.focus();
       return;
     }
 
@@ -388,12 +396,33 @@ export default function CheckoutPage() {
               <span className="text-[var(--sf-pink-strong)]">*</span>
               <input
                 name="addressDetail"
+                ref={addressInputRef}
                 value={customer.addressDetail}
                 onChange={handleChange}
-                className="mt-2 h-12 w-full rounded-2xl border border-[var(--sf-border)] bg-[#faf6f8] px-4 font-normal text-[var(--sf-ink)] outline-none transition focus:border-[rgba(255,95,143,0.42)] focus:bg-white focus:shadow-[0_0_0_5px_rgba(255,95,143,0.08)]"
+                onBlur={() => setAddressTouched(true)}
+                className={`mt-2 h-12 w-full rounded-2xl border bg-[#faf6f8] px-4 font-normal text-[var(--sf-ink)] outline-none transition focus:bg-white focus:shadow-[0_0_0_5px_rgba(255,95,143,0.08)] ${
+                  showAddressError
+                    ? "border-[#d94c69] focus:border-[#d94c69]"
+                    : "border-[var(--sf-border)] focus:border-[rgba(255,95,143,0.42)]"
+                }`}
                 placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố"
                 autoComplete="street-address"
+                aria-required={true}
+                aria-invalid={showAddressError}
+                aria-describedby="checkout-address-hint"
               />
+              <span className="mt-2 flex items-start justify-between gap-3 text-xs">
+                <span
+                  id="checkout-address-hint"
+                  className={showAddressError ? "font-semibold text-[#c94772]" : "font-normal text-[var(--sf-ink-soft)]"}
+                  role={showAddressError ? "alert" : undefined}
+                >
+                  {showAddressError ? ADDRESS_LENGTH_ERROR : "Địa chỉ tối thiểu 18 ký tự."}
+                </span>
+                <span className="shrink-0 font-normal text-[var(--sf-ink-soft)]">
+                  {addressLength}/{MIN_ADDRESS_LENGTH}
+                </span>
+              </span>
             </label>
             <label className="mt-5 block text-sm font-black text-[var(--sf-ink)]">
               Ghi chú đơn hàng
